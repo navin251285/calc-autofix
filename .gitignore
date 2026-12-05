@@ -5,6 +5,9 @@
 *.pem
 *.key
 
+# Local transaction data (may contain real values): never commit
+data/
+
 # Python / tooling
 __pycache__/
 .pytest_cache/

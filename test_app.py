@@ -1,6 +1,13 @@
 import pytest
 
+import ledger
 from app import app as flask_app
+
+
+@pytest.fixture(autouse=True)
+def isolated_ledger(tmp_path, monkeypatch):
+    # Keep test calculations out of the real data/transactions.csv
+    monkeypatch.setattr(ledger, "DEFAULT_PATH", tmp_path / "transactions.csv")
 
 
 @pytest.fixture

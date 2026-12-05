@@ -75,8 +75,8 @@
         async function check() {
           const t0 = performance.now();
           try {
-            await fetchChecked("/health");
-            const status = await fetchChecked("/status");
+            await fetchChecked("../health");
+            const status = await fetchChecked("../status");
             const latency = Math.round(performance.now() - t0);
             if (!cancelled) {
               setHealth({
@@ -103,7 +103,7 @@
         async function start() {
           let ms = 1000;
           try {
-            const cfg = await fetchChecked("/config");
+            const cfg = await fetchChecked("../config");
             ms = Number(cfg.interval_ms) || 1000;
           } catch (err) {
             ms = 1000;

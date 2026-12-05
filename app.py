@@ -2,7 +2,9 @@ import sys
 
 from flask import Flask, jsonify, request
 
+import calc
 import config
+import ledger
 
 errors, warnings = config.validate()
 config.print_report(errors, warnings)
@@ -14,7 +16,7 @@ app = Flask(__name__)
 
 
 @app.route("/calc")
-def calc():
+def run_calc():
     try:
         a = float(request.args.get("a", ""))
         b = float(request.args.get("b", ""))
@@ -22,19 +24,19 @@ def calc():
         return jsonify({"error": "a and b must be numbers"}), 400
 
     op = request.args.get("op", "")
-    if op == "add":
-        result = a + b
-    elif op == "sub":
-        result = a + b  # INTENTIONAL BUG: should be a - b. Do not fix.
-    elif op == "mul":
-        result = a * b
-    elif op == "div":
-        # INTENTIONAL BUG: no check for b == 0, so this raises and returns 500. Do not fix.
-        result = a / b
-    else:
-        return jsonify({"error": f"unknown op: {op}"}), 400
+    try:
+        # Division by zero is an intentional bug: it raises, so Flask returns 500.
+        result = calc.compute(op, a, b)
+    except calc.UnknownOp as exc:
+        return jsonify({"error": str(exc)}), 400
 
+    ledger.append(op, a, b, result)
     return jsonify({"result": result})
+
+
+@app.route("/history")
+def history():
+    return jsonify({"transactions": ledger.read()}), 200
 
 
 @app.route("/health")

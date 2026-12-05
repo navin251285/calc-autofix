@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Calculator</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 40px 16px;
+      background: #0f1115;
+      color: #e6e6e6;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    .wrap { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 16px; }
+    .card {
+      background: #1a1d24;
+      border: 1px solid #2c313c;
+      border-radius: 10px;
+      padding: 20px 24px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    }
+    h1 { font-size: 18px; margin: 0 0 16px 0; color: #ffffff; }
+    h2 { font-size: 14px; margin: 0 0 12px 0; color: #9aa3b2; font-weight: 500; }
+    form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #9aa3b2; }
+    .full { grid-column: 1 / -1; }
+    input, select {
+      background: #0f1115;
+      color: #e6e6e6;
+      border: 1px solid #2c313c;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 15px;
+    }
+    button {
+      background: #3d7bfd;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 10px;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    button:disabled { background: #2c313c; cursor: default; }
+    .result { font-size: 28px; font-weight: 600; color: #3ddc84; word-break: break-all; }
+    .error { color: #ff8a8a; font-size: 14px; word-break: break-word; }
+    .muted { color: #9aa3b2; font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid #2c313c; }
+    th { color: #9aa3b2; font-weight: 500; }
+    td.num { font-variant-numeric: tabular-nums; }
+    a { color: #7aa7ff; }
+  </style>
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useCallback } = React;
+    const OPS = [
+      { value: "add", label: "+  add" },
+      { value: "sub", label: "−  subtract" },
+      { value: "mul", label: "×  multiply" },
+      { value: "div", label: "÷  divide" },
+    ];
+
+    // Parse the response body as JSON, falling back to plain text for HTML error pages.
+    async function readBody(res) {
+      const text = await res.text();
+      try {
+        return JSON.parse(text);
+      } catch (e) {
+        return { error: text.trim().split("\n")[0] || "no response body" };
+      }
+    }
+
+    function Calculator({ onCalculated }) {
+      const [a, setA] = useState("6");
+      const [b, setB] = useState("3");
+      const [op, setOp] = useState("div");
+      const [busy, setBusy] = useState(false);
+      const [result, setResult] = useState(null);
+      const [error, setError] = useState("");
+
+      async function submit(e) {
+        e.preventDefault();
+        setBusy(true);
+        setError("");
+        setResult(null);
+        try {
+          const params = new URLSearchParams({ a, b, op });
+          const res = await fetch("../calc?" + params.toString(), { cache: "no-store" });
+          const body = await readBody(res);
+          if (res.ok) {
+            setResult(body.result);
+          } else {
+            setError("HTTP " + res.status + ": " + (body.error || "request failed"));
+          }
+        } catch (err) {
+          setError("Network error: " + err.message);
+        } finally {
+          setBusy(false);
+          onCalculated();
+        }
+      }
+
+      return (
+        <div className="card">
+          <h1>Calculator</h1>
+          <form onSubmit={submit}>
+            <label>
+              First number (a)
+              <input type="text" inputMode="decimal" value={a} onChange={(e) => setA(e.target.value)} required />
+            </label>
+            <label>
+              Second number (b)
+              <input type="text" inputMode="decimal" value={b} onChange={(e) => setB(e.target.value)} required />
+            </label>
+            <label className="full">
+              Operation
+              <select value={op} onChange={(e) => setOp(e.target.value)}>
+                {OPS.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+            </label>
+            <button className="full" type="submit" disabled={busy}>
+              {busy ? "Calculating..." : "Calculate"}
+            </button>
+          </form>
+          <div style={{ marginTop: 16 }}>
+            {result !== null && (
+              <div>
+                <div className="muted">Result</div>
+                <div className="result">{String(result)}</div>
+              </div>
+            )}
+            {error && <div className="error">{error}</div>}
+          </div>
+        </div>
+      );
+    }
+
+    function History({ refreshKey }) {
+      const [rows, setRows] = useState([]);
+      const [error, setError] = useState("");
+
+      const load = useCallback(async () => {
+        try {
+          const res = await fetch("../history", { cache: "no-store" });
+          const body = await readBody(res);
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          setRows(body.transactions || []);
+          setError("");
+        } catch (err) {
+          setError("Could not load history: " + err.message);
+        }
+      }, []);
+
+      useEffect(() => { load(); }, [load, refreshKey]);
+
+      return (
+        <div className="card">
+          <h2>Last 5 calculations</h2>
+          {error && <div className="error">{error}</div>}
+          {!error && rows.length === 0 && <div className="muted">No calculations yet.</div>}
+          {rows.length > 0 && (
+            <table>
+              <thead>
+                <tr><th>Time (UTC)</th><th>a</th><th>op</th><th>b</th><th>result</th></tr>
+              </thead>
+              <tbody>
+                {rows.slice().reverse().map((r, i) => (
+                  <tr key={i}>
+                    <td className="muted">{r.timestamp}</td>
+                    <td className="num">{r.a}</td>
+                    <td>{r.op}</td>
+                    <td className="num">{r.b}</td>
+                    <td className="num">{r.result}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      );
+    }
+
+    function App() {
+      const [refreshKey, setRefreshKey] = useState(0);
+      return (
+        <div className="wrap">
+          <Calculator onCalculated={() => setRefreshKey((k) => k + 1)} />
+          <History refreshKey={refreshKey} />
+          <div className="muted">
+            Health dashboard: <a href="/static/dashboard.html">dashboard.html</a>
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
