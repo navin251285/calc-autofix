@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Calculator Dashboard</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0f1115;
+      color: #e6e6e6;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    .card {
+      background: #1a1d24;
+      border: 1px solid #2c313c;
+      border-radius: 10px;
+      padding: 20px 24px;
+      min-width: 320px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+    }
+    .card h1 {
+      font-size: 18px;
+      margin: 0 0 16px 0;
+      color: #ffffff;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid #2c313c;
+      font-size: 14px;
+    }
+    .row:last-child { border-bottom: none; }
+    .label { color: #9aa3b2; }
+    .up { color: #3ddc84; font-weight: 600; }
+    .down { color: #ff5d5d; font-weight: 600; }
+    .error { color: #ff8a8a; font-size: 12px; margin-top: 4px; text-align: right; }
+  </style>
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // Fetch a path from the same origin. Throws if the response is not OK.
+    async function fetchChecked(path) {
+      const res = await fetch(path, { cache: "no-store" });
+      if (!res.ok) {
+        throw new Error(path + " returned HTTP " + res.status);
+      }
+      return res.json();
+    }
+
+    function App() {
+      const [health, setHealth] = useState({
+        up: null,
+        version: "-",
+        latency: null,
+        lastCheck: null,
+        error: "",
+      });
+
+      useEffect(() => {
+        let cancelled = false;
+        let timer = null;
+
+        async function check() {
+          const t0 = performance.now();
+          try {
+            await fetchChecked("/health");
+            const status = await fetchChecked("/status");
+            const latency = Math.round(performance.now() - t0);
+            if (!cancelled) {
+              setHealth({
+                up: true,
+                version: status.version,
+                latency: latency,
+                lastCheck: new Date().toLocaleTimeString(),
+                error: "",
+              });
+            }
+          } catch (err) {
+            if (!cancelled) {
+              setHealth((prev) => ({
+                ...prev,
+                up: false,
+                latency: null,
+                lastCheck: new Date().toLocaleTimeString(),
+                error: String(err && err.message ? err.message : err),
+              }));
+            }
+          }
+        }
+
+        async function start() {
+          let ms = 1000;
+          try {
+            const cfg = await fetchChecked("/config");
+            ms = Number(cfg.interval_ms) || 1000;
+          } catch (err) {
+            ms = 1000;
+          }
+          if (cancelled) return;
+          await check();
+          timer = setInterval(check, ms);
+        }
+
+        start();
+        return () => {
+          cancelled = true;
+          if (timer) clearInterval(timer);
+        };
+      }, []);
+
+      return (
+        <div className="card">
+          <h1>Calculator Health</h1>
+          <div className="row">
+            <span className="label">Service</span>
+            {health.up === null ? (
+              <span>checking...</span>
+            ) : health.up ? (
+              <span className="up">UP</span>
+            ) : (
+              <span className="down">DOWN</span>
+            )}
+          </div>
+          {health.up === false && health.error && (
+            <div className="error">{health.error}</div>
+          )}
+          <div className="row">
+            <span className="label">Version</span>
+            <span>{health.version}</span>
+          </div>
+          <div className="row">
+            <span className="label">Latency</span>
+            <span>{health.latency === null ? "-" : health.latency + " ms"}</span>
+          </div>
+          <div className="row">
+            <span className="label">Last check time</span>
+            <span>{health.lastCheck || "-"}</span>
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>

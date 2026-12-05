@@ -1,0 +1,11 @@
+# Secrets and local settings: never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python / tooling
+__pycache__/
+.pytest_cache/
+venv/
