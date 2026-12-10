@@ -48,7 +48,7 @@ Run these in a terminal on the Workbench VM, from the project folder `/home/jupy
    pytest -q
    ```
 
-   Two tests fail on purpose: `test_sub` and `test_div_by_zero`. Those are the intentional bugs. Everything else should pass.
+   Two tests are expected to fail: `test_sub` and `test_div_by_zero`. They correspond to the known, documented defects in `calc.py`. All other tests should pass.
 
 8. **Start the app:**
 
