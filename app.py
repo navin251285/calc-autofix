@@ -30,13 +30,13 @@ def run_calc():
     except calc.UnknownOp as exc:
         return jsonify({"error": str(exc)}), 400
 
-    ledger.append(op, a, b, result)
+    ledger.append(op, a, b)
     return jsonify({"result": result})
 
 
 @app.route("/history")
 def history():
-    return jsonify({"transactions": ledger.read()}), 200
+    return jsonify({"transactions": ledger.read()["rows"]}), 200
 
 
 @app.route("/health")
