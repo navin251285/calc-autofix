@@ -7,7 +7,7 @@ class UnknownOp(ValueError):
 
 def compute(op, a, b):
     if op == "add":
-        return a + b + None
+        return a + b
     if op == "sub":
         return a + b  # INTENTIONAL BUG: should be a - b. Do not fix.
     if op == "mul":
