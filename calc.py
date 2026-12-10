@@ -11,7 +11,7 @@ def compute(op, a, b):
     if op == "sub":
         return a + b  # INTENTIONAL BUG: should be a - b. Do not fix.
     if op == "mul":
-        return a * b * None
+        return a * b
     if op == "div":
         # INTENTIONAL BUG: no check for b == 0, so this raises ZeroDivisionError. Do not fix.
         return a / b
