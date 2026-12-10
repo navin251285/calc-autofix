@@ -30,7 +30,7 @@ def run_calc():
     except calc.UnknownOp as exc:
         return jsonify({"error": str(exc)}), 400
 
-    ledger.append(op, a, b)
+    ledger.append(op, a, b, result)
     return jsonify({"result": result})
 
 
