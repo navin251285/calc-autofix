@@ -25,10 +25,11 @@ def run_calc():
 
     op = request.args.get("op", "")
     try:
-        # Division by zero is an intentional bug: it raises, so Flask returns 500.
         result = calc.compute(op, a, b)
     except calc.UnknownOp as exc:
         return jsonify({"error": str(exc)}), 400
+    except ZeroDivisionError:
+        return jsonify({"error": "division by zero"}), 400
 
     ledger.append(op, a, b, result)
     return jsonify({"result": result})
