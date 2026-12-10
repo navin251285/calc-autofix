@@ -36,7 +36,7 @@ def run_calc():
 
 @app.route("/history")
 def history():
-    return jsonify({"transactions": ledger.read()["rows"]}), 200
+    return jsonify({"transactions": ledger.read()}), 200
 
 
 @app.route("/health")
